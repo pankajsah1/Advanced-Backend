@@ -24,7 +24,7 @@ app.post("/create", async(req, res) =>{
     await redis.del("user:all");
     const user = await User.create({
         name, email, password
-    })
+    }) 
     return res.json(user);
 })
 
@@ -42,6 +42,23 @@ app.get("/get-with-redis", async(req, res) => {
     const user = await User.find({})
     await redis.set("user:all", JSON.stringify(user))
     return res.json(user);
+})
+
+app.post("/send-otp", async(req, res) => {
+    const {email} = req.body;
+    const otp = Math.floor(100000 + Math.random()*900000).toString();
+    await redis.set(`otp:${email}`, otp, "EX", 30);
+
+    return res.json({otp})
+})
+
+app.post("/verify-otp", async(req, res) => {
+    const {email, otp} = req.body;
+    const cachedOtp = await redis.get(`otp:${email}`);
+    if(!cachedOtp) return res.status(400).json({"message": "otp not found or has been expired!"})
+    if(cachedOtp != otp) return res.status(400).json({"message": "incorrect otp!"})
+    await redis.del(`otp: ${email}`);
+    return res.json({message: "otp verified!"})
 })
 
 app.listen(port, ()=> {
