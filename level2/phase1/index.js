@@ -4,6 +4,7 @@ import connectDb from "./lib/db.js";
 import mongoose, { mongo } from "mongoose";
 import User from "./model/user.model.js";
 import Redis from "ioredis";
+import rateLimiter from "./middleware/ratelimit.js";
 
 dotenv.config();
 
@@ -11,7 +12,7 @@ const port = process.env.PORT || 5000;
 
 const app = express();
 
-const redis = new Redis(process.env.REDIS_URL);
+export const redis = new Redis(process.env.REDIS_URL);
 
 app.use(express.json());
 
@@ -28,7 +29,7 @@ app.post("/create", async(req, res) =>{
     return res.json(user);
 })
 
-app.get("/get", async(req, res) =>{
+app.get("/get", rateLimiter, async(req, res) =>{
     const user = await User.find({})
     return res.json(user);
 })
@@ -55,10 +56,10 @@ app.post("/send-otp", async(req, res) => {
 app.post("/verify-otp", async(req, res) => {
     const {email, otp} = req.body;
     const cachedOtp = await redis.get(`otp:${email}`);
-    if(!cachedOtp) return res.status(400).json({"message": "otp not found or has been expired!"})
-    if(cachedOtp != otp) return res.status(400).json({"message": "incorrect otp!"})
+    if(!cachedOtp) return res.status(400).json({"message": "otp not found or has been expired!"});
+    if(cachedOtp != otp) return res.status(400).json({"message": "incorrect otp!"});
     await redis.del(`otp: ${email}`);
-    return res.json({message: "otp verified!"})
+    return res.json({message: "otp verified!"});
 })
 
 app.listen(port, ()=> {
