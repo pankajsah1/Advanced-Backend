@@ -5,6 +5,8 @@ import mongoose, { mongo } from "mongoose";
 import User from "./model/user.model.js";
 import Redis from "ioredis";
 import rateLimiter from "./middleware/ratelimit.js";
+import sendEmali from "./lib/sendEmail.js";
+import emailQueue from "./queue.js";
 
 dotenv.config();
 
@@ -26,6 +28,10 @@ app.post("/create", async(req, res) =>{
     const user = await User.create({
         name, email, password
     }) 
+
+    // await sendEmali();
+    await emailQueue.add("send-email", {email})
+
     return res.json(user);
 })
 
